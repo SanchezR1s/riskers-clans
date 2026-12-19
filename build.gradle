@@ -1,0 +1,120 @@
+plugins {
+    id 'fabric-loom' version '1.9.2'
+    id 'com.gradleup.shadow' version '8.3.5'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.nucleoid.xyz/' }                                   // pb4 placeholder-api
+    maven { url = 'https://repo.lucko.me/' }                                         // fabric-permissions-api
+    maven { name = "ImpactDevelopment"; url = "https://maven.impactdev.net/repository/development/" } // Cobblemon
+    maven { url = 'https://maven.blazing-coop.net/releases' }                       // Flan (compile-only, soft dependency)
+    maven { url = 'https://oss.sonatype.org/content/repositories/snapshots' }        // luckperms api transitive
+}
+
+configurations {
+    shade
+}
+
+// ---- Flan compile-only jar (see dependencies) ----
+def flanCompileJar = layout.buildDirectory.file('flan-compile/flan-1.21.1-1.12.7-fabric.jar').get().asFile
+if (!flanCompileJar.exists()) {
+    def src = configurations.detachedConfiguration(dependencies.create('io.github.flemmli97:flan:1.21.1-1.12.7-fabric') { transitive = false }).singleFile
+    flanCompileJar.parentFile.mkdirs()
+    new java.util.zip.ZipFile(src).withCloseable { zin ->
+        new java.util.zip.ZipOutputStream(new FileOutputStream(flanCompileJar)).withCloseable { zout ->
+            zin.entries().each { e ->
+                if (e.name == 'META-INF/MANIFEST.MF') {
+                    zout.putNextEntry(new java.util.zip.ZipEntry(e.name))
+                    zout.write(("Manifest-Version: 1.0" + (char) 10 + "Fabric-Mapping-Namespace: intermediary" + (char) 10).getBytes("UTF-8"))
+                } else if (!e.name.startsWith('META-INF/jars/')) {
+                    zout.putNextEntry(new java.util.zip.ZipEntry(e.name))
+                    if (!e.isDirectory()) zin.getInputStream(e).withCloseable { zout << it }
+                } else return
+                zout.closeEntry()
+            }
+        }
+    }
+}
+
+dependencies {
+    // Shaded + relocated (other mods on the server carry their own mariadb/hikari copies) - same recipe as RiskersCobblePass.
+    shade 'org.mariadb.jdbc:mariadb-java-client:3.5.3'
+    shade('com.zaxxer:HikariCP:5.1.0') { exclude group: 'org.slf4j' }
+    implementation 'org.mariadb.jdbc:mariadb-java-client:3.5.3'
+    implementation('com.zaxxer:HikariCP:5.1.0') { exclude group: 'org.slf4j' }
+
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Hard dependency: pb4 placeholders (TAB / Carbon / Ceremony read the clan data through them).
+    modImplementation "eu.pb4:placeholder-api:2.4.2+1.21"
+
+    // Permissions with OP fallback, bundled (JiJ), same as Gyms.
+    modImplementation "me.lucko:fabric-permissions-api:0.3.1"
+    include "me.lucko:fabric-permissions-api:0.3.1"
+
+    // OPTIONAL PEERS: compile-time only, every use isolated behind reflection or a guarded class (see package peer).
+    modCompileOnly "com.cobblemon:fabric:1.8.0+1.21.1"
+    modCompileOnly "net.fabricmc:fabric-language-kotlin:1.13.6+kotlin.2.2.20"
+    // Flan is built with a newer Loom (manifest says 1.14.10) and Loom 1.9.2 refuses such mods, so compile against a copy with those manifest
+    // attributes stripped (built into build/flan-compile at configuration time, never committed). Live survival runs 1.12.7. Only
+    // FlanPermissionListener / FlanClaimLocator touch it, loaded reflectively by FlanSupport.
+    modCompileOnly files(flanCompileJar)
+    compileOnly "net.luckperms:api:5.4"
+    // Impactor, Courier, Carbon and TAB are reached by reflection / console commands only (no compile dependency).
+
+    testImplementation 'com.h2database:h2:2.2.224'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.2'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": project.version }
+}
+
+shadowJar {
+    configurations = [project.configurations.shade]
+    archiveClassifier = 'dev-shadow'
+    relocate 'org.mariadb', 'com.cobblegames.clans.shaded.mariadb'
+    relocate 'com.zaxxer.hikari', 'com.cobblegames.clans.shaded.hikari'
+    exclude 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'module-info.class', 'META-INF/services/java.sql.Driver', 'META-INF/maven/**', 'META-INF/versions/*/module-info.class'
+    mergeServiceFiles()
+    from sourceSets.main.output
+}
+
+remapJar {
+    dependsOn shadowJar
+    inputFile = shadowJar.archiveFile
+}
+
+// Loom incremental-build safety net (Windows NTFS sub-second edits). See root CLAUDE.md.
+tasks.matching { it.name == 'jar' || it.name == 'remapJar' }.configureEach {
+    outputs.upToDateWhen { false }
+}

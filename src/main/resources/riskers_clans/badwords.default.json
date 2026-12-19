@@ -1,0 +1,26 @@
+{
+  "_comment": "Lista recargable (/clanadmin recargar). Se compara contra el SKELETON (mayusculas, leetspeak y confusables plegados, repetidos colapsados), como subcadena. allow = trozos inocentes que se quitan del skeleton antes de comparar. reservedTags/reservedNames: solo un admin puede saltarlas.",
+  "matcher": {
+    "_nota": "minExactLength = largo minimo (ya plegado) de una mala palabra para buscarla como subcadena; minNearLength y maxEditDistance (0 apaga, hasta 2) controlan el casi-acierto; confusables = {caracter: letra} extra SOLO para detectar malas palabras (no cambia las claves unicas); tagChars / nameExtraChars = caracteres extra permitidos en tags / nombres.",
+    "minExactLength": 3,
+    "minNearLength": 4,
+    "maxEditDistance": 1,
+    "confusables": {},
+    "tagChars": "",
+    "nameExtraChars": ""
+  },
+  "badwords": [
+    "puta", "puto", "mierda", "verga", "pene", "pija", "culo", "conchetumare", "ctm",
+    "maricon", "maraco", "pendejo", "pelotudo", "boludo", "mamaguevo", "chingar",
+    "violador", "pedofilo", "nazi", "hitler", "negrata", "sidoso", "retrasado",
+    "mongolico", "fuck", "shit", "bitch", "cunt", "nigger", "nigga", "faggot", "porno"
+  ],
+  "allow": [ "penelope", "pijama", "computo", "calculo", "ridiculo", "articulo", "vehiculo", "cuculo" ],
+  "reservedTags": [
+    "OWNER", "ADMIN", "MOD", "STAFF", "HELPER", "BUILDER", "DEV", "RISKER", "NIZCO", "ARENA", "CLAN", "SERVER", "COBBLE",
+    "APRENDIZ", "EXPERTO", "ELITE", "PRO", "MAESTRO", "LEYENDA", "TITAN", "VIP", "YT"
+  ],
+  "reservedNames": [
+    "OWNER", "ADMIN", "MOD", "STAFF", "HELPER", "BUILDER", "RISKER", "NIZCO", "COBBLEGAMES", "SERVER", "CONSOLE"
+  ]
+}

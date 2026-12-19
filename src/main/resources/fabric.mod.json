@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "riskers_clans",
+  "version": "${version}",
+  "name": "Riskers Clans",
+  "description": "Clanes multiservidor para Cobblegames: tag, banco, impuesto semanal, misiones y ranking.",
+  "authors": ["Riskers"],
+  "license": "All Rights Reserved",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.cobblegames.clans.ClansMod"]
+  },
+  "mixins": ["riskers_clans.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "placeholder-api": "*"
+  },
+  "suggests": {
+    "luckperms": "*",
+    "cobblemon": "*",
+    "impactor": "*",
+    "courier": "*",
+    "carbonchat": "*",
+    "tab": "*",
+    "flan": "*"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.cobblegames.clans.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.cobblegames.clans.mixin.ClansMixinPlugin",
+  "mixins": [
+    "ClanChatEarlyMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
